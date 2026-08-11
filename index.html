@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SummerGram</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{--primary:#0ea5e9;--bg:#f0f9ff;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--gradient:linear-gradient(135deg,#0ea5e9,#06b6d4,#10b981);--radius:12px;--shadow:0 4px 6px rgba(0,0,0,0.1)}
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+body{background:var(--bg);color:var(--text)}
+.app{max-width:480px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative}
+
+/* Auth */
+.auth-screen{display:none;min-height:100vh;padding:24px;flex-direction:column;justify-content:center;align-items:center;background:linear-gradient(135deg,#f0f9ff,#e0f2fe,#fef3c7)}
+.auth-screen.active{display:flex}
+.auth-logo{font-size:42px;font-weight:800;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}
+.auth-sub{color:var(--muted);font-size:15px;margin-bottom:32px;text-align:center}
+.auth-card{background:#fff;width:100%;max-width:360px;padding:28px;border-radius:var(--radius);box-shadow:var(--shadow)}
+.auth-title{font-size:20px;font-weight:700;text-align:center;margin-bottom:20px}
+.form-group{margin-bottom:16px}
+.form-label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.form-input{width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:10px;font-size:15px;outline:none}
+.form-input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(14,165,233,0.1)}
+.auth-btn{width:100%;padding:12px;border:none;border-radius:10px;background:var(--gradient);color:#fff;font-size:16px;font-weight:700;cursor:pointer;margin-top:8px}
+.auth-switch{text-align:center;margin-top:16px;font-size:14px;color:var(--muted)}
+.auth-switch a{color:var(--primary);font-weight:600;cursor:pointer}
+.auth-error{color:#ef4444;font-size:13px;margin-top:8px;text-align:center;display:none}
+.auth-error.show{display:block}
+
+/* App */
+.header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:22px;font-weight:700;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.icon-btn{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent;border:none;cursor:pointer;color:var(--text);position:relative}
+.badge{position:absolute;top:2px;right:2px;width:18px;height:18px;background:#ef4444;color:#fff;font-size:10px;font-weight:600;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+
+.stories{display:flex;gap:14px;padding:16px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--border)}
+.stories::-webkit-scrollbar{display:none}
+.story-item{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;flex-shrink:0}
+.story-ring{width:68px;height:68px;border-radius:50%;padding:3px;background:linear-gradient(45deg,#f59e0b,#ef4444,#ec4899,#8b5cf6)}
+.story-ring.viewed{background:var(--border)}
+.story-ring img{width:100%;height:100%;border-radius:50%;object-fit:cover;border:3px solid #fff}
+.story-add{width:68px;height:68px;border-radius:50%;border:2px dashed var(--primary);display:flex;align-items:center;justify-content:center;color:var(--primary);background:rgba(14,165,233,0.05)}
+.story-name{font-size:11px;color:var(--muted);font-weight:500;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.feed{padding-bottom:80px}
+.post{background:var(--card);margin-bottom:12px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.post-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
+.post-user{display:flex;align-items:center;gap:10px}
+.post-avatar{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.post-name{font-weight:600;font-size:14px}
+.post-loc{font-size:11px;color:var(--muted)}
+.post-img{width:100%;aspect-ratio:1;background:linear-gradient(135deg,#e0f2fe,#fef3c7);display:flex;align-items:center;justify-content:center}
+.post-img img{width:100%;height:100%;object-fit:cover}
+.post-actions{display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
+.post-actions-left{display:flex;gap:14px}
+.action-btn{background:none;border:none;cursor:pointer;color:var(--text);display:flex;align-items:center;gap:4px;padding:4px}
+.action-btn.liked{color:#ef4444}
+.post-likes{padding:0 16px;font-weight:600;font-size:14px;margin-bottom:4px}
+.post-caption{padding:0 16px;font-size:14px;line-height:1.5;margin-bottom:8px}
+.post-caption strong{font-weight:600}
+.post-caption .tag{color:var(--primary);cursor:pointer}
+.post-comments{padding:0 16px 12px}
+.view-comments{color:var(--muted);font-size:14px;cursor:pointer}
+.post-time{padding:0 16px 12px;font-size:11px;color:var(--muted)}
+
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:rgba(255,255,255,0.95);backdrop-filter:blur(16px);border-top:1px solid var(--border);display:flex;justify-content:space-around;align-items:center;padding:8px 0 16px;z-index:50}
+.nav-item{display:flex;flex-direction:column;align-items:center;background:none;border:none;cursor:pointer;color:var(--muted);padding:4px 12px}
+.nav-item.active{color:var(--primary)}
+.nav-avatar{width:26px;height:26px;border-radius:50%;object-fit:cover;border:2px solid transparent}
+.nav-item.active .nav-avatar{border-color:var(--primary)}
+.add-btn{width:32px;height:32px;background:var(--gradient);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff}
+
+.screen{display:none;animation:fadeIn .3s ease}
+.screen.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.chat-item{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card);cursor:pointer}
+.chat-avatar{width:52px;height:52px;border-radius:50%;object-fit:cover}
+.chat-info{flex:1}
+.chat-name{font-weight:600;font-size:15px;display:flex;justify-content:space-between}
+.chat-time{font-size:12px;color:var(--muted)}
+.chat-preview{font-size:14px;color:var(--muted);margin-top:2px}
+.chat-badge{background:var(--primary);color:#fff;width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center}
+
+.chat-room{display:flex;flex-direction:column;height:calc(100vh - 60px);background:var(--bg)}
+.chat-room-header{display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(255,255,255,0.9);border-bottom:1px solid var(--border)}
+.chat-messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.message{max-width:75%;padding:10px 14px;border-radius:18px;font-size:14px;line-height:1.5}
+.message.sent{align-self:flex-start;background:#fff;border:1px solid var(--border);border-bottom-right-radius:4px}
+.message.received{align-self:flex-end;background:var(--gradient);color:#fff;border-bottom-left-radius:4px}
+.message-time{font-size:10px;opacity:.7;margin-top:4px}
+.chat-input-area{padding:12px 16px;background:#fff;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center}
+.chat-input{flex:1;border:1px solid var(--border);border-radius:24px;padding:10px 16px;font-size:14px;outline:none;background:var(--bg)}
+.chat-input:focus{border-color:var(--primary)}
+.chat-send{width:36px;height:36px;border-radius:50%;border:none;background:var(--gradient);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+.profile-header{background:var(--card);padding:24px 16px;border-bottom:1px solid var(--border)}
+.profile-top{display:flex;align-items:center;gap:24px;margin-bottom:16px}
+.profile-avatar{width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:var(--shadow)}
+.profile-stats{display:flex;gap:24px;flex:1;justify-content:center}
+.stat{text-align:center}
+.stat-value{font-size:18px;font-weight:700}
+.stat-label{font-size:12px;color:var(--muted);margin-top:2px}
+.profile-name{font-size:16px;font-weight:700}
+.profile-bio{font-size:14px;color:var(--muted);margin-top:4px;line-height:1.5}
+.profile-actions{display:flex;gap:8px;margin-top:16px}
+.profile-btn{flex:1;padding:8px 16px;border-radius:8px;border:1px solid var(--border);background:#fff;font-weight:600;font-size:14px;cursor:pointer}
+.profile-btn.primary{background:var(--gradient);color:#fff;border:none}
+.profile-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px}
+.grid-item{aspect-ratio:1;background:linear-gradient(135deg,#e0f2fe,#fef3c7);overflow:hidden}
+.grid-item img{width:100%;height:100%;object-fit:cover}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:100;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.active{display:flex}
+.modal{background:#fff;border-radius:var(--radius);width:100%;max-width:400px;max-height:90vh;overflow:hidden;display:flex;flex-direction:column}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid var(--border)}
+.modal-title{font-size:17px;font-weight:700}
+.modal-close{background:none;border:none;cursor:pointer;color:var(--muted);font-size:20px}
+.modal-body{padding:16px;overflow-y:auto}
+.modal-footer{padding:16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.btn{padding:10px 20px;border-radius:8px;border:none;font-weight:600;font-size:14px;cursor:pointer}
+.btn-secondary{background:var(--bg)}
+.btn-primary{background:var(--gradient);color:#fff}
+
+.sheet-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:90;display:none}
+.sheet-overlay.active{display:block}
+.comments-sheet{position:fixed;bottom:0;left:50%;transform:translateX(-50%) translateY(100%);width:100%;max-width:480px;background:#fff;border-radius:var(--radius) var(--radius) 0 0;max-height:70vh;z-index:95;transition:transform .3s ease;display:flex;flex-direction:column}
+.comments-sheet.active{transform:translateX(-50%) translateY(0)}
+.sheet-header{display:flex;align-items:center;justify-content:center;padding:12px;border-bottom:1px solid var(--border);position:relative}
+.sheet-title{font-weight:600;font-size:15px}
+.sheet-close{position:absolute;left:16px;background:none;border:none;cursor:pointer;color:var(--muted);font-size:18px}
+.sheet-body{flex:1;overflow-y:auto;padding:16px}
+.comment-item{display:flex;gap:12px;margin-bottom:16px}
+.comment-avatar{width:32px;height:32px;border-radius:50%;background:var(--primary);flex-shrink:0}
+.comment-content{flex:1}
+.comment-author{font-weight:600;font-size:13px}
+.comment-text{font-size:14px;line-height:1.4;margin-top:2px}
+.sheet-footer{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center}
+
+.story-viewer{position:fixed;inset:0;z-index:200;background:#0f172a;display:none;flex-direction:column}
+.story-viewer.active{display:flex}
+.story-progress{display:flex;gap:4px;padding:12px 16px 0}
+.story-bar{flex:1;height:3px;background:rgba(255,255,255,0.3);border-radius:2px;overflow:hidden}
+.story-fill{height:100%;background:#fff;width:0%}
+.story-content{flex:1;display:flex;align-items:center;justify-content:center;padding:16px}
+.story-content img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+.story-user{position:absolute;top:24px;left:16px;right:16px;display:flex;align-items:center;gap:10px;color:#fff}
+.story-close{position:absolute;top:24px;right:16px;background:none;border:none;color:#fff;font-size:24px;cursor:pointer}
+
+.add-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card)}
+.add-title{font-weight:700;font-size:16px}
+.add-body{padding:16px}
+.img-preview{width:100%;aspect-ratio:1;background:linear-gradient(135deg,#e0f2fe,#fef3c7);border-radius:var(--radius);border:2px dashed var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);cursor:pointer;margin-bottom:16px}
+.img-preview.has-img{border-style:solid;border-color:var(--primary)}
+.img-preview img{width:100%;height:100%;object-fit:cover;border-radius:var(--radius)}
+
+.search-box{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--border)}
+.search-input-wrap{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:10px;padding:10px 14px}
+.search-input-wrap input{flex:1;border:none;background:none;outline:none;font-size:15px}
+
+.notif-item{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card)}
+.notif-avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.notif-content{flex:1}
+.notif-text{font-size:14px;line-height:1.5}
+.notif-text strong{font-weight:600}
+.notif-time{font-size:12px;color:var(--muted);margin-top:4px}
+
+.empty{text-align:center;padding:48px 24px;color:var(--muted)}
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+<!-- ==================== AUTH LOGIN ==================== -->
+<div class="auth-screen active" id="loginScreen">
+  <div class="auth-logo">SummerGram</div>
+  <div class="auth-sub">شاتك الصيفي مع صاحبك ☀️<br><small>مجاني 100%</small></div>
+  <div class="auth-card">
+    <div class="auth-title">تسجيل الدخول</div>
+    <div class="form-group">
+      <label class="form-label">البريد الإلكتروني</label>
+      <input type="email" class="form-input" id="loginEmail" placeholder="ahmed@email.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">كلمة المرور</label>
+      <input type="password" class="form-input" id="loginPass" placeholder="••••••••">
+    </div>
+    <div class="auth-error" id="loginError">البريد أو كلمة المرور غير صحيحة</div>
+    <button class="auth-btn" onclick="doLogin()" id="loginBtn">دخول</button>
+    <div class="auth-switch">ما عندكش حساب؟ <a onclick="showAuth('register')">سجل الآن</a></div>
+  </div>
+</div>
+
+<!-- ==================== AUTH REGISTER ==================== -->
+<div class="auth-screen" id="registerScreen">
+  <div class="auth-logo">SummerGram</div>
+  <div class="auth-sub">انضم للعائلة الصيفية ☀️</div>
+  <div class="auth-card">
+    <div class="auth-title">إنشاء حساب</div>
+    <div class="form-group">
+      <label class="form-label">الاسم الكامل</label>
+      <input type="text" class="form-input" id="regName" placeholder="أحمد الصيفي">
+    </div>
+    <div class="form-group">
+      <label class="form-label">البريد الإلكتروني</label>
+      <input type="email" class="form-input" id="regEmail" placeholder="ahmed@email.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">كلمة المرور</label>
+      <input type="password" class="form-input" id="regPass" placeholder="••••••••">
+    </div>
+    <div class="auth-error" id="regError">يرجى ملء جميع الحقول</div>
+    <button class="auth-btn" onclick="doRegister()" id="regBtn">إنشاء الحساب</button>
+    <div class="auth-switch">عندك حساب؟ <a onclick="showAuth('login')">سجل الدخول</a></div>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP ==================== -->
+<div id="mainApp" style="display:none">
+
+<div class="header">
+  <div class="logo">SummerGram</div>
+  <div class="header-actions">
+    <button class="icon-btn" onclick="showScreen('notifications')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/></svg>
+      <span class="badge" id="notifBadge">3</span>
+    </button>
+    <button class="icon-btn" onclick="showScreen('messages')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8l8 5 8-5v10zm-8-7L4 6h16l-8 5z"/></svg>
+    </button>
+    <button class="icon-btn" onclick="logout()" title="خروج">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M10.09 15.59L11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.11 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="stories" id="stories"></div>
+
+<div id="screen-feed" class="screen active"><div class="feed" id="feed"></div></div>
+
+<div id="screen-search" class="screen">
+  <div class="search-box">
+    <div class="search-input-wrap">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color:var(--muted)"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      <input type="text" placeholder="بحث..." oninput="doSearch(this)">
+    </div>
+  </div>
+  <div id="searchResults" style="padding:16px">
+    <div class="empty">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" style="opacity:.5;margin-bottom:16px"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      <h3 style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:8px">ابحث عن أصدقائك</h3>
+      <p>اكتب اسم المستخدم أو البريد</p>
+    </div>
+  </div>
+</div>
+
+<div id="screen-add" class="screen">
+  <div style="background:var(--card);min-height:calc(100vh - 60px)">
+    <div class="add-header">
+      <button class="modal-close" onclick="showScreen('feed')">✕</button>
+      <span class="add-title">منشور جديد</span>
+      <button class="btn btn-primary" style="padding:6px 16px" onclick="publishPost()">نشر</button>
+    </div>
+    <div class="add-body">
+      <div class="img-preview" id="imgPreview" onclick="selectImage()">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" style="color:var(--primary)"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+        <span>اضغط لاختيار صورة</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">التعليق</label>
+        <textarea class="form-textarea" id="postCaption" placeholder="ماذا يدور في ذهنك؟ #صيف"></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="screen-messages" class="screen"><div id="chatList"></div></div>
+
+<div id="screen-chatroom" class="screen">
+  <div class="chat-room">
+    <div class="chat-room-header">
+      <button class="icon-btn" onclick="showScreen('messages')" style="width:32px;height:32px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+      </button>
+      <img src="" class="chat-avatar" style="width:36px;height:36px" id="chatAvatar">
+      <div style="flex:1">
+        <div style="font-weight:600;font-size:14px" id="chatName">صاحبي</div>
+        <div style="font-size:12px;color:var(--muted)">متصل الآن</div>
+      </div>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-input-area">
+      <input type="text" class="chat-input" id="chatInput" placeholder="رسالة..." onkeypress="if(event.key==='Enter')sendMsg()">
+      <button class="chat-send" onclick="sendMsg()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="screen-profile" class="screen">
+  <div class="profile-header">
+    <div class="profile-top">
+      <img src="" class="profile-avatar" id="profAvatar">
+      <div class="profile-stats">
+        <div class="stat"><div class="stat-value" id="statPosts">0</div><div class="stat-label">منشور</div></div>
+        <div class="stat"><div class="stat-value" id="statFollowers">0</div><div class="stat-label">متابع</div></div>
+        <div class="stat"><div class="stat-value" id="statFollowing">0</div><div class="stat-label">يتابع</div></div>
+      </div>
+    </div>
+    <div style="margin-bottom:16px">
+      <div class="profile-name" id="profName"></div>
+      <div class="profile-bio" id="profBio"></div>
+    </div>
+    <div class="profile-actions">
+      <button class="profile-btn primary" onclick="openEdit()">تعديل البروفيل</button>
+      <button class="profile-btn" onclick="alert('تم نسخ الرابط!')">مشاركة</button>
+    </div>
+  </div>
+  <div class="profile-grid" id="profGrid"></div>
+</div>
+
+<div id="screen-notifications" class="screen">
+  <div style="background:var(--card);min-height:calc(100vh - 60px)">
+    <div style="padding:16px;border-bottom:1px solid var(--border);font-weight:700;font-size:18px">الإشعارات</div>
+    <div id="notifList"></div>
+  </div>
+</div>
+
+<div class="bottom-nav">
+  <button class="nav-item active" onclick="navTo('feed',this)">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+  </button>
+  <button class="nav-item" onclick="navTo('search',this)">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+  </button>
+  <button class="nav-item" onclick="navTo('add',this)">
+    <div class="add-btn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+    </div>
+  </button>
+  <button class="nav-item" onclick="navTo('messages',this)">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8l8 5 8-5v10zm-8-7L4 6h16l-8 5z"/></svg>
+  </button>
+  <button class="nav-item" onclick="navTo('profile',this)">
+    <img src="" class="nav-avatar" id="navAvatar">
+  </button>
+</div>
+
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">تعديل البروفيل</span>
+      <button class="modal-close" onclick="closeEdit()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">الاسم</label>
+        <input type="text" class="form-input" id="editName">
+      </div>
+      <div class="form-group">
+        <label class="form-label">نبذة (Bio)</label>
+        <textarea class="form-textarea" id="editBio"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">رابط الصورة</label>
+        <input type="text" class="form-input" id="editImg">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeEdit()">إلغاء</button>
+      <button class="btn btn-primary" onclick="saveProfile()">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-overlay" id="sheetOverlay" onclick="closeComments()"></div>
+<div class="comments-sheet" id="commentsSheet">
+  <div class="sheet-header">
+    <span class="sheet-title">التعليقات</span>
+    <button class="sheet-close" onclick="closeComments()">✕</button>
+  </div>
+  <div class="sheet-body" id="commentsBody"></div>
+  <div class="sheet-footer">
+    <input type="text" class="chat-input" id="commentInput" placeholder="أضف تعليق..." style="flex:1" onkeypress="if(event.key==='Enter')addComment()">
+    <button class="chat-send" onclick="addComment()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="story-viewer" id="storyViewer">
+  <div class="story-progress"><div class="story-bar"><div class="story-fill" id="storyFill"></div></div></div>
+  <button class="story-close" onclick="closeStory()">✕</button>
+  <div class="story-user">
+    <img src="" id="storyUserImg">
+    <span id="storyUserName"></span>
+  </div>
+  <div class="story-content"><img src="" id="storyImg"></div>
+</div>
+
+</div><!-- /mainApp -->
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// ⚠️ غيّر هنا فقط — بيانات Supabase تاعك
+// ═══════════════════════════════════════════════════════════════
+
+// 1. الـ URL تاع المشروع (من الصورة اللي بعثتها)
+const SUPABASE_URL = 'https://lyinelqrzfirmwyjmksn.supabase.co';
+
+// 2. الـ Anon Key (تلقاه في Supabase → Project Settings → API)
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIs...';//sb_publishable_T7ZtOflppIDf_rumb77LZQ_SplXVSou
+
+// 3. خليه true حتى تضع الـ Key الصحيح، من بعد بدله لـ false
+const LOCAL_MODE = false;
+
+// ═══════════════════════════════════════════════════════════════
+let supabaseClient = null;
+if(!LOCAL_MODE && typeof supabase !== 'undefined' && SUPABASE_KEY.length > 20) {
+  supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+}
+
+let currentUser = JSON.parse(localStorage.getItem('sg_user'));
+
+function showAuth(screen){
+  document.querySelectorAll('.auth-screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(screen+'Screen').classList.add('active');
+  document.querySelectorAll('.auth-error').forEach(e=>e.classList.remove('show'));
+}
+
+async function doRegister(){
+  let name=document.getElementById('regName').value.trim();
+  let email=document.getElementById('regEmail').value.trim();
+  let pass=document.getElementById('regPass').value;
+  if(!name||!email||!pass){document.getElementById('regError').textContent='يرجى ملء جميع الحقول';document.getElementById('regError').classList.add('show');return}
+  
+  let btn=document.getElementById('regBtn');
+  btn.innerHTML='جاري الإنشاء...';
+  
+  if(LOCAL_MODE){
+    let users=JSON.parse(localStorage.getItem('sg_users')||'[]');
+    if(users.find(u=>u.email===email)){document.getElementById('regError').textContent='البريد مستخدم مسبقاً';document.getElementById('regError').classList.add('show');btn.innerHTML='إنشاء الحساب';return}
+    let avatar='https://ui-avatars.com/api/?name='+encodeURIComponent(name)+'&background=0ea5e9&color=fff';
+    let newUser={id:Date.now(),name,email,pass,avatar,bio:'',followers:0,following:0};
+    users.push(newUser);localStorage.setItem('sg_users',JSON.stringify(users));localStorage.setItem('sg_user',JSON.stringify(newUser));
+    enterApp(newUser);return;
+  }
+  
+  let{data,error}=await supabaseClient.auth.signUp({email,password:pass});
+  if(error){document.getElementById('regError').textContent=error.message;document.getElementById('regError').classList.add('show');btn.innerHTML='إنشاء الحساب';return}
+  let avatar='https://ui-avatars.com/api/?name='+encodeURIComponent(name)+'&background=0ea5e9&color=fff';
+  await supabaseClient.from('profiles').insert([{id:data.user.id,name,avatar,bio:''}]);
+  enterApp({id:data.user.id,name,email,avatar,bio:''});
+}
+
+async function doLogin(){
+  let email=document.getElementById('loginEmail').value.trim();
+  let pass=document.getElementById('loginPass').value;
+  let btn=document.getElementById('loginBtn');
+  btn.innerHTML='جاري الدخول...';
+  
+  if(LOCAL_MODE){
+    let users=JSON.parse(localStorage.getItem('sg_users')||'[]');
+    let user=users.find(u=>u.email===email&&u.pass===pass);
+    if(!user){document.getElementById('loginError').classList.add('show');btn.innerHTML='دخول';return}
+    localStorage.setItem('sg_user',JSON.stringify(user));enterApp(user);return;
+  }
+  
+  let{data,error}=await supabaseClient.auth.signInWithPassword({email,password:pass});
+  if(error){document.getElementById('loginError').classList.add('show');btn.innerHTML='دخول';return}
+  let{data:profile}=await supabaseClient.from('profiles').select('*').eq('id',data.user.id).single();
+  enterApp({...profile,email});
+}
+
+function enterApp(user){
+  currentUser=user;
+  document.getElementById('loginScreen').classList.remove('active');
+  document.getElementById('registerScreen').classList.remove('active');
+  document.getElementById('mainApp').style.display='block';
+  initApp();
+}
+
+function logout(){localStorage.removeItem('sg_user');location.reload()}
+if(currentUser)enterApp(currentUser);
+
+let posts=JSON.parse(localStorage.getItem('sg_posts'))||[];
+let stories=JSON.parse(localStorage.getItem('sg_stories'))||[];
+let chats=JSON.parse(localStorage.getItem('sg_chats'))||[];
+let notifications=JSON.parse(localStorage.getItem('sg_notifs'))||[];
+
+function saveData(){
+  localStorage.setItem('sg_posts',JSON.stringify(posts));
+  localStorage.setItem('sg_stories',JSON.stringify(stories));
+  localStorage.setItem('sg_chats',JSON.stringify(chats));
+  localStorage.setItem('sg_notifs',JSON.stringify(notifications));
+}
+
+function initApp(){
+  document.getElementById('profName').textContent=currentUser.name;
+  document.getElementById('profBio').textContent=currentUser.bio||'لا توجد نبذة';
+  document.getElementById('profAvatar').src=currentUser.avatar;
+  document.getElementById('navAvatar').src=currentUser.avatar;
+  renderStories();renderFeed();renderChatList();renderNotifs();renderProfileGrid();
+}
+
+function renderStories(){
+  let html=`<div class="story-item" onclick="addStory()"><div class="story-add"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></div><span class="story-name">ستوري جديد</span></div>`;
+  stories.forEach((s,i)=>{html+=`<div class="story-item" onclick="viewStory(${i})"><div class="story-ring ${s.viewed?'viewed':''}"><img src="${s.img}"></div><span class="story-name">${s.name}</span></div>`});
+  document.getElementById('stories').innerHTML=html;
+}
+function viewStory(idx){
+  let s=stories[idx];s.viewed=true;saveData();renderStories();
+  document.getElementById('storyViewer').classList.add('active');
+  document.getElementById('storyImg').src=s.img;
+  document.getElementById('storyUserImg').src=s.img;
+  document.getElementById('storyUserName').textContent=s.name;
+  let w=0;let interval=setInterval(()=>{w+=2;document.getElementById('storyFill').style.width=w+'%';if(w>=100){clearInterval(interval);closeStory()}},50);
+}
+function closeStory(){document.getElementById('storyViewer').classList.remove('active');document.getElementById('storyFill').style.width='0%'}
+function addStory(){let url=prompt('رابط صورة الستوري:');if(url){stories.unshift({name:currentUser.name,img:url,viewed:false});saveData();renderStories()}}
+
+function renderFeed(){
+  let html='';
+  if(posts.length===0){
+    html+=`<div class="post"><div class="post-header"><div class="post-user"><div class="post-avatar" style="background:var(--gradient);border-radius:50%"></div><div><div class="post-name">SummerGram</div><div class="post-loc">مرحباً</div></div></div></div><div class="post-img" style="padding:40px;text-align:center;font-size:16px;color:var(--muted);flex-direction:column"><div style="font-size:48px;margin-bottom:16px">☀️</div><div>مرحباً <strong>${currentUser.name}</strong>!</div><div style="margin-top:8px">انشر أول صورة لك بالضغط على +</div></div><div class="post-actions"><div class="post-actions-left"></div></div></div>`;
+  }
+  posts.forEach(p=>{
+    html+=`<div class="post"><div class="post-header"><div class="post-user"><img src="${p.avatar}" class="post-avatar"><div><div class="post-name">${p.user}</div><div class="post-loc">الجزائر</div></div></div><button class="icon-btn" style="width:32px;height:32px"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg></button></div><div class="post-img"><img src="${p.image}" ondblclick="likePost(${p.id})"></div><div class="post-actions"><div class="post-actions-left"><button class="action-btn ${p.liked?'liked':''}" onclick="toggleLike(${p.id})"><svg width="24" height="24" viewBox="0 0 24 24" fill="${p.liked?'currentColor':'none'}" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button><button class="action-btn" onclick="openComments(${p.id})"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button><button class="action-btn" onclick="sharePost(${p.id})"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button></div><button class="action-btn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button></div><div class="post-likes">${p.likes} إعجاب</div><div class="post-caption"><strong>${p.user}</strong> ${p.caption.replace(/#(\w+)/g,'<span class="tag">#$1</span>')}</div><div class="post-comments"><span class="view-comments" onclick="openComments(${p.id})">عرض كل التعليقات (${p.comments.length})</span></div><div class="post-time">${p.time}</div></div>`;
+  });
+  document.getElementById('feed').innerHTML=html;
+}
+function toggleLike(id){let p=posts.find(x=>x.id===id);p.liked=!p.liked;p.likes+=p.liked?1:-1;saveData();renderFeed()}
+function likePost(id){toggleLike(id)}
+function sharePost(id){alert('تم نسخ رابط المنشور!')}
+
+let currentPostId=null;
+function openComments(id){
+  currentPostId=id;let p=posts.find(x=>x.id===id);
+  let html='';p.comments.forEach(c=>{html+=`<div class="comment-item"><div class="comment-avatar" style="background:url('${c.avatar}') center/cover"></div><div class="comment-content"><div class="comment-author">${c.user}</div><div class="comment-text">${c.text}</div></div></div>`});
+  document.getElementById('commentsBody').innerHTML=html||'<div class="empty">لا توجد تعليقات بعد</div>';
+  document.getElementById('sheetOverlay').classList.add('active');
+  document.getElementById('commentsSheet').classList.add('active');
+}
+function closeComments(){document.getElementById('sheetOverlay').classList.remove('active');document.getElementById('commentsSheet').classList.remove('active')}
+function addComment(){
+  let text=document.getElementById('commentInput').value.trim();if(!text)return;
+  let p=posts.find(x=>x.id===currentPostId);
+  p.comments.push({user:currentUser.name,avatar:currentUser.avatar,text:text});
+  document.getElementById('commentInput').value='';saveData();openComments(currentPostId);renderFeed();
+}
+
+function renderChatList(){
+  if(chats.length===0){document.getElementById('chatList').innerHTML=`<div class="empty" style="padding-top:60px"><h3>لا توجد محادثات</h3><p>ابحث عن صاحبك وابدأ محادثة</p></div>`;return}
+  let html='';chats.forEach((c,i)=>{html+=`<div class="chat-item" onclick="openChat(${i})"><img src="${c.avatar}" class="chat-avatar"><div class="chat-info"><div class="chat-name">${c.name} <span class="chat-time">${c.time}</span></div><div class="chat-preview">${c.preview}</div></div>${c.unread?`<div class="chat-badge">${c.unread}</div>`:''}</div>`});
+  document.getElementById('chatList').innerHTML=html;
+}
+let currentChat=0;
+function openChat(idx){currentChat=idx;let c=chats[idx];c.unread=0;saveData();renderChatList();document.getElementById('chatName').textContent=c.name;document.getElementById('chatAvatar').src=c.avatar;renderMessages();showScreen('chatroom')}
+function renderMessages(){let html='';chats[currentChat].messages.forEach(m=>{html+=`<div class="message ${m.type}"><div>${m.text}</div><div class="message-time">${m.time}</div></div>`});document.getElementById('chatMessages').innerHTML=html;let container=document.getElementById('chatMessages');container.scrollTop=container.scrollHeight}
+function sendMsg(){
+  let input=document.getElementById('chatInput');let text=input.value.trim();if(!text)return;
+  let now=new Date();let time=now.getHours()+':'+String(now.getMinutes()).padStart(2,'0');
+  chats[currentChat].messages.push({type:'sent',text:text,time:time});
+  chats[currentChat].preview=text;chats[currentChat].time=time;input.value='';saveData();
+  renderMessages();renderChatList();
+  setTimeout(()=>{chats[currentChat].messages.push({type:'received',text:'👍 شكراً!',time:time});chats[currentChat].preview='👍 شكراً!';saveData();renderMessages();renderChatList()},1500);
+}
+
+function renderProfileGrid(){
+  let userPosts=posts.filter(p=>p.user===currentUser.name);
+  document.getElementById('statPosts').textContent=userPosts.length;
+  if(userPosts.length===0){document.getElementById('profGrid').innerHTML=`<div class="empty" style="grid-column:1/-1;padding:40px 16px"><h3>لا توجد منشورات</h3><p>انشر صورتك الأولى!</p></div>`;return}
+  let html='';userPosts.forEach(p=>{html+=`<div class="grid-item"><img src="${p.image}"></div>`});document.getElementById('profGrid').innerHTML=html;
+}
+function openEdit(){document.getElementById('editModal').classList.add('active');document.getElementById('editName').value=currentUser.name;document.getElementById('editBio').value=currentUser.bio||'';document.getElementById('editImg').value=currentUser.avatar}
+function closeEdit(){document.getElementById('editModal').classList.remove('active')}
+function saveProfile(){
+  currentUser.name=document.getElementById('editName').value;
+  currentUser.bio=document.getElementById('editBio').value;
+  currentUser.avatar=document.getElementById('editImg').value;
+  localStorage.setItem('sg_user',JSON.stringify(currentUser));
+  let users=JSON.parse(localStorage.getItem('sg_users')||'[]');
+  let idx=users.findIndex(u=>u.email===currentUser.email);
+  if(idx>=0)users[idx]=currentUser;localStorage.setItem('sg_users',JSON.stringify(users));
+  document.getElementById('profName').textContent=currentUser.name;
+  document.getElementById('profBio').textContent=currentUser.bio||'لا توجد نبذة';
+  document.getElementById('profAvatar').src=currentUser.avatar;
+  document.getElementById('navAvatar').src=currentUser.avatar;
+  closeEdit();
+}
+
+function renderNotifs(){
+  if(notifications.length===0){document.getElementById('notifList').innerHTML=`<div class="empty"><h3>لا توجد إشعارات</h3></div>`;document.getElementById('notifBadge').style.display='none';return}
+  let html='';notifications.forEach(n=>{html+=`<div class="notif-item"><img src="${n.avatar}" class="notif-avatar"><div class="notif-content"><div class="notif-text">${n.text}</div><div class="notif-time">${n.time}</div></div></div>`});document.getElementById('notifList').innerHTML=html;
+}
+
+function selectImage(){let url=prompt('أدخل رابط الصورة:');if(url){let prev=document.getElementById('imgPreview');prev.innerHTML=`<img src="${url}">`;prev.classList.add('has-img');prev.dataset.url=url}}
+function publishPost(){
+  let caption=document.getElementById('postCaption').value;
+  let img=document.getElementById('imgPreview').dataset.url;
+  if(!img){alert('اختر صورة أولاً');return}
+  posts.unshift({id:Date.now(),user:currentUser.name,avatar:currentUser.avatar,image:img,caption:caption,likes:0,liked:false,time:'الآن',comments:[]});
+  saveData();document.getElementById('postCaption').value='';
+  document.getElementById('imgPreview').innerHTML=`<svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" style="color:var(--primary)"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg><span>اضغط لاختيار صورة</span>`;
+  document.getElementById('imgPreview').classList.remove('has-img');
+  delete document.getElementById('imgPreview').dataset.url;
+  renderFeed();renderProfileGrid();showScreen('feed');navTo('feed',document.querySelector('.nav-item'));
+}
+
+function doSearch(input){
+  let q=input.value.trim();let res=document.getElementById('searchResults');
+  if(!q){res.innerHTML=`<div class="empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" style="opacity:.5;margin-bottom:16px"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><h3 style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:8px">ابحث عن أصدقائك</h3><p>اكتب اسم المستخدم أو البريد</p></div>`;return}
+  let users=JSON.parse(localStorage.getItem('sg_users')||'[]');
+  let found=users.filter(u=>u.name.includes(q)||u.email.includes(q));
+  let html='<div style="background:var(--card);border-radius:12px;overflow:hidden">';
+  if(found.length){found.forEach(f=>{if(f.email===currentUser.email)return;html+=`<div class="chat-item" onclick="startChat('${f.email}','${f.name}','${f.avatar}')"><img src="${f.avatar}" class="chat-avatar"><div class="chat-info"><div class="chat-name">${f.name}</div><div class="chat-preview">${f.email}</div></div></div>`})}
+  else{html+=`<div class="empty" style="padding:24px">لا توجد نتائج لـ "${q}"</div>`}
+  html+='</div>';res.innerHTML=html;
+}
+function startChat(email,name,avatar){let existing=chats.find(c=>c.email===email);if(existing){openChat(chats.indexOf(existing));return}chats.unshift({email,name,avatar,preview:'ابدأ المحادثة...',time:'الآن',unread:0,messages:[]});saveData();renderChatList();openChat(0)}
+
+function showScreen(name){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById('screen-'+name).classList.add('active');window.scrollTo(0,0)}
+function navTo(screen,btn){showScreen(screen);document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));btn.classList.add('active')}
+</script>
+</body>
+</html>
